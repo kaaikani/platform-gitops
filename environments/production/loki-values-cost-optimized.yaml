@@ -217,6 +217,14 @@ promtail:
 # =============================================================================
 grafana:
   enabled: false
+  # 2026-11-28: do NOT create the "Loki" datasource ConfigMap. The
+  # kube-prometheus-stack (monitoring-values.yaml) already provisions Loki, and
+  # this chart's copy is hard-coded isDefault: true -> two defaults -> a fresh
+  # Grafana refuses to start ("Only one datasource per organization can be
+  # marked as default"). Found when Grafana got a new empty disk in the 1a move.
+  sidecar:
+    datasources:
+      enabled: false
 
 prometheus:
   enabled: false
