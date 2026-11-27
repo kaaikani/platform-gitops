@@ -39,7 +39,7 @@ spec:
       nodeClassRef:
         group: karpenter.k8s.aws
         kind: EC2NodeClass
-        name: default
+        name: prabhasaari-vendure # 2026-11-28: own class = own EC2 Name (was "default")
 
       # 2026-11-28: Never (was 720h). Expiry is forceful (budgets cannot block
       # it), so a 30-day expiry would evict the single pod = downtime. Nodes

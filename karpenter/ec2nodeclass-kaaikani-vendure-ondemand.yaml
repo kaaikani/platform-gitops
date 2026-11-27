@@ -1,0 +1,47 @@
+# =============================================================================
+# EC2NodeClass "kaaikani-vendure-ondemand" - Kaaikani Vendure, always-on pod (pool: application)
+# =============================================================================
+# 2026-11-28: one NodeClass per pool so each EC2 instance gets its OWN Name in
+# the console (before: every Karpenter node was "vendure-prod-app-karpenter").
+# Same role / subnets / SGs / IMDS as the "default" class, plus:
+#   - 20 GiB root disk (was 30; max used in 30 days was ~10 GB, kubelet image GC
+#     starts at 85% = 17 GB). The AL2023 EKS AMI needs at least 20 GiB.
+#   - PINNED AMI (was al2023@latest): a new AWS AMI no longer replaces nodes
+#     every week by itself. To upgrade: bump the version below at a quiet time,
+#     then swap nodes by hand (single-pod pools block automatic drift).
+# =============================================================================
+apiVersion: karpenter.k8s.aws/v1
+kind: EC2NodeClass
+metadata:
+  name: kaaikani-vendure-ondemand
+spec:
+  role: "KarpenterNodeRole-vendure-prod"
+  amiSelectorTerms:
+    - alias: al2023@v20261119 # EKS 1.35 AL2023, x86_64 + arm64 builds both exist
+  subnetSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: "vendure-prod"
+  securityGroupSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: "vendure-prod"
+  associatePublicIPAddress: true
+  blockDeviceMappings:
+    - deviceName: /dev/xvda
+      ebs:
+        volumeSize: 20Gi
+        volumeType: gp3
+        iops: 3000
+        throughput: 125
+        encrypted: true
+        deleteOnTermination: true
+  tags:
+    Name: kaaikani-vendure-ondemand
+    Project: kaaikani
+    Environment: production
+    ManagedBy: karpenter
+    Cluster: vendure-prod
+  metadataOptions:
+    httpEndpoint: enabled
+    httpProtocolIPv6: disabled
+    httpPutResponseHopLimit: 2
+    httpTokens: required

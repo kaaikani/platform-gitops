@@ -72,3 +72,9 @@ variable "kube_version" {
   type        = string
   default     = "1.35"
 }
+
+variable "instance_name" {
+  description = "EC2 Name tag for the nodes. When set, a launch template is created (Name tag + gp3 root disk of disk_size GiB). null = no launch template, old behaviour."
+  type        = string
+  default     = null
+}

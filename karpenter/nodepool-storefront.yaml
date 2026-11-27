@@ -43,7 +43,7 @@ spec:
       nodeClassRef:
         group: karpenter.k8s.aws
         kind: EC2NodeClass
-        name: default
+        name: shops-spot # 2026-11-28: own class = own EC2 Name (was "default")
 
       expireAfter: 720h
 

@@ -3,6 +3,10 @@ kind: Kustomization
 
 resources:
   - ec2nodeclass.yaml
+  - ec2nodeclass-kaaikani-vendure-ondemand.yaml
+  - ec2nodeclass-kaaikani-vendure-spot.yaml
+  - ec2nodeclass-prabhasaari-vendure.yaml
+  - ec2nodeclass-shops-spot.yaml
   - nodepool-application.yaml
   - nodepool-application-spot.yaml
   - nodepool-storefront.yaml
