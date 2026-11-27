@@ -1,0 +1,58 @@
+# =============================================================================
+# ARM test environment - part 7: autoscaling (same rules as production)
+# =============================================================================
+# Targets copied from the live production HPAs (2026-11-27):
+#   vendure-production server : cpu 150%            min 2 max 4
+#   storefront / southmithai / swadkerala : cpu 75%, memory 80%   min 2 max 3
+# Only change: min 1 instead of 2, so the load test SHOWS the scale-up.
+# % is of the pod's CPU/memory REQUEST (vendure 600m -> scales above ~900m).
+# =============================================================================
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: vendure-server, namespace: vendure-test }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: vendure-server }
+  minReplicas: 1
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 150 } }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: kaaikanistore, namespace: vendure-test }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: kaaikanistore }
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 75 } }
+    - type: Resource
+      resource: { name: memory, target: { type: Utilization, averageUtilization: 80 } }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: southmithai, namespace: vendure-test }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: southmithai }
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 75 } }
+    - type: Resource
+      resource: { name: memory, target: { type: Utilization, averageUtilization: 80 } }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: swadkerala, namespace: vendure-test }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: swadkerala }
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 75 } }
+    - type: Resource
+      resource: { name: memory, target: { type: Utilization, averageUtilization: 80 } }

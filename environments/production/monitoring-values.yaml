@@ -74,14 +74,13 @@ prometheus:
     storageSpec:
       volumeClaimTemplate:
         spec:
-          storageClassName: gp2
+          storageClassName: gp3
           accessModes: ["ReadWriteOnce"]
           resources:
             requests:
               storage: 50Gi
-          storageClassName: gp3
 
-    # Schedule on platform node (PVC bound to ap-south-1c EBS volume)
+    # Schedule on platform node (PVC bound to an ap-south-1a EBS volume since 2026-11-28)
     nodeSelector:
       node-group: platform
 

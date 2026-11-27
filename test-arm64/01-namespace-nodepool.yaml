@@ -1,0 +1,66 @@
+# =============================================================================
+# ARM (t4g) test environment - part 1: namespace + test server pool
+# =============================================================================
+# Purpose: run the Kaaikani Vendure image on a t4g (ARM) server, against the
+#          TEST database, before we move production nodes to t4g.
+#
+# NOT synced by ArgoCD (no Application points at test-arm64/).
+# Apply by hand:   kubectl --context prodc apply -f test-arm64/
+# Remove by hand:  kubectl --context prodc delete -f test-arm64/
+#                  (the t4g server is then removed by Karpenter within ~5 min)
+# =============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vendure-test
+  labels:
+    environment: test
+---
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: arm64-test
+spec:
+  template:
+    metadata:
+      labels:
+        node-group: arm64-test
+        environment: test
+    spec:
+      requirements:
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["arm64"]
+        - key: kubernetes.io/os
+          operator: In
+          values: ["linux"]
+        # Same type we plan for the Kaaikani nodes (#1 and #2).
+        - key: node.kubernetes.io/instance-type
+          operator: In
+          values: ["t4g.medium"]
+        # On-demand: t4g spot in ap-south-1 is scarce (score 1/10).
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["on-demand"]
+        - key: topology.kubernetes.io/zone
+          operator: In
+          values: ["ap-south-1a", "ap-south-1b", "ap-south-1c"]
+      # Only pods that say "I am a test pod" may run here.
+      # Production pods can never land on this server.
+      taints:
+        - key: test-arm64
+          value: "true"
+          effect: NoSchedule
+      nodeClassRef:
+        group: karpenter.k8s.aws
+        kind: EC2NodeClass
+        name: default
+      expireAfter: 168h
+  # Safety cap: at most FIVE t4g.medium (2 vCPU each) = room for the load test
+  # (vendure up to 4 x 1800Mi + 3 shops x 3). ~$0.05/h per node.
+  limits:
+    cpu: "10"
+  disruption:
+    # When the test pods are deleted, the empty server is removed after 5 min.
+    consolidationPolicy: WhenEmpty
+    consolidateAfter: 5m

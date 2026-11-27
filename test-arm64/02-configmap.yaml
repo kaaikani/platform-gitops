@@ -1,0 +1,29 @@
+# =============================================================================
+# ARM test environment - part 2: settings that are NOT secret
+# =============================================================================
+# The DB password is NOT here. It goes in the Secret `vendure-test-secrets`,
+# which is created by hand with kubectl (never committed to git).
+#
+# No SMS / WhatsApp / payment / shipping / S3 / SMTP keys on purpose:
+# the test DB is a copy of real data, and the test must never message real
+# customers or touch real orders.
+# =============================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vendure-test-config
+  namespace: vendure-test
+data:
+  NODE_ENV: "production"
+  APP_ENV: "test"
+  DB_HOST: "test-db.cbq8i48yyklk.ap-south-1.rds.amazonaws.com"
+  DB_PORT: "3306"
+  DB_NAME: "wow_vendure"
+  DB_USERNAME: "admin"
+  # Redis runs inside the test namespace (see 03-redis.yaml), not Redis Cloud.
+  REDIS_HOST: "redis"
+  REDIS_PORT: "6379"
+  REDIS_USERNAME: ""
+  REDIS_PASSWORD: ""
+  # A missing SMS key makes one order listener throw; don't let that kill Node.
+  NODE_OPTIONS: "--unhandled-rejections=warn"

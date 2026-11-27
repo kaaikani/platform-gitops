@@ -24,9 +24,13 @@ spec:
         node-type: spot
     spec:
       requirements:
+        # 2026-11-28: mixed x86 + ARM (Graviton). Needs a multi-arch vendure
+        # image - devops-v1.0.119 is the first one (CI now refuses to push a
+        # tag that lacks linux/arm64). Tested on t4g.medium in vendure-test
+        # on 2026-11-27: no OOM, autoscaled 1->3, server peak 993Mi / 1.1 cpu.
         - key: kubernetes.io/arch
           operator: In
-          values: ["amd64"]
+          values: ["amd64", "arm64"]
 
         - key: kubernetes.io/os
           operator: In
@@ -37,19 +41,19 @@ spec:
           operator: In
           values: ["spot"]
 
-        # Same instance shape as the on-demand pool, so a replica behaves
-        # identically whichever pool it lands on.
-        - key: karpenter.k8s.aws/instance-family
+        # Five 2 vCPU / 4 GiB types (c7a.large is not sold in ap-south-1a).
+        # t4g.medium spot ALONE scored 1/10 for
+        # availability in ap-south-1a (2026-11-20); this mix scored 9/10.
+        # Karpenter picks the cheapest one that has capacity (t4g when free).
+        # All are 4 GiB, so the 4Gi limit below still means ONE node.
+        - key: node.kubernetes.io/instance-type
           operator: In
-          values: ["c5a"]
-
-        - key: karpenter.k8s.aws/instance-size
-          operator: In
-          values: ["large"]
-
-        - key: karpenter.k8s.aws/instance-generation
-          operator: Gt
-          values: ["2"]
+          values:
+            - t4g.medium   # ARM, cheapest
+            - c6g.large    # ARM
+            - c7g.large    # ARM
+            - c5a.large    # x86 (today's type)
+            - c6a.large    # x86
 
         # Same AZ as RDS (vendure-prod-db) -- avoids cross-AZ query latency and
         # cross-AZ transfer cost, matching the on-demand pool.
@@ -64,9 +68,9 @@ spec:
 
       expireAfter: 720h
 
-  # ONE c5a.large only. This cap is what forces the second replica onto the
-  # on-demand pool. c5a.large reports ~3.75Gi capacity, so 4Gi fits exactly one
-  # node and blocks a second. Do not raise this -- at 8Gi both replicas would
+  # ONE node only. This cap is what forces the second replica onto the
+  # on-demand pool. Every type above reports ~3.75Gi capacity, so 4Gi fits
+  # exactly one node and blocks a second. Do not raise this -- at 8Gi both replicas would
   # land on spot and a single reclaim event could take out the whole API.
   #
   # `application` is capped at 1 node too, so the tier is hard-limited to

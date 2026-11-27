@@ -72,6 +72,11 @@ loki:
       # OPTIMIZATION 5: Drop samples that exceed limits (prevents storage bloat)
       max_global_streams_per_user: 10000
       max_streams_per_user: 10000
+      # 2026-11-28: keep logs 30 days (user wants one full month).
+      # This is the setting the compactor really uses (retention_enabled: true
+      # below); without it Loki fell back to its 31d default. ~1 GB/week of
+      # logs today -> ~4.5 GB for 30 days on the 10Gi disk.
+      retention_period: 720h
 
     schema_config:
       configs:
@@ -101,7 +106,7 @@ loki:
 
     table_manager:
       retention_deletes_enabled: true
-      retention_period: 168h  # 7 days (reduced from 30)
+      retention_period: 720h  # 30 days (was 168h). Ignored by boltdb-shipper + compactor, kept in step with limits_config so nobody is misled
 
   # Run on ON-DEMAND instance (monitoring must be stable)
   nodeSelector:

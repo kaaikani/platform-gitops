@@ -1,0 +1,118 @@
+# =============================================================================
+# ARM test environment - part 6: public test URLs
+# =============================================================================
+# Joins the SHARED production ALB (group vendure-shared), so no new load
+# balancer is created (no extra $). Annotations copy the production ones on
+# purpose: a conflicting value (tags, listen-ports, ...) inside one ALB group
+# makes the controller stop updating the WHOLE group, including production.
+#
+# DNS (add at your DNS provider, all CNAME, DNS-only / not proxied):
+#   test-admin.avsecomhub.com       -> k8s-vendureshared-e797866abf-762060618.ap-south-1.elb.amazonaws.com
+#   test-store.avsecomhub.com       -> (same)
+#   test-southmithai.avsecomhub.com -> (same)
+#   test-swadkerala.avsecomhub.com  -> (same)
+# HTTPS: existing ACM certificate *.avsecomhub.com (84533554-...), added to the list below.
+#
+# These URLs are PUBLIC and the test DB is a copy of real data.
+# Delete this file's objects as soon as testing is done:
+#   kubectl --context prodc delete -f test-arm64/06-ingress.yaml
+# =============================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: test-admin
+  namespace: vendure-test
+  annotations:
+    alb.ingress.kubernetes.io/group.name: vendure-shared
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-south-1:149536454380:certificate/0d120167-6d0c-4ea3-82ad-686e6357c242,arn:aws:acm:ap-south-1:149536454380:certificate/f6551689-c45d-4ea9-80b7-3858423e325d,arn:aws:acm:ap-south-1:149536454380:certificate/48b6176f-9f3c-481b-bcde-07b0ad193c2c,arn:aws:acm:ap-south-1:149536454380:certificate/84533554-2d28-4551-8ede-dee89b2ad15c
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=60
+    alb.ingress.kubernetes.io/tags: Environment=production
+    alb.ingress.kubernetes.io/healthcheck-path: /health
+spec:
+  ingressClassName: alb
+  rules:
+    - host: test-admin.avsecomhub.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: vendure-server, port: { number: 80 } } }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: test-store
+  namespace: vendure-test
+  annotations:
+    alb.ingress.kubernetes.io/group.name: vendure-shared
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-south-1:149536454380:certificate/0d120167-6d0c-4ea3-82ad-686e6357c242,arn:aws:acm:ap-south-1:149536454380:certificate/f6551689-c45d-4ea9-80b7-3858423e325d,arn:aws:acm:ap-south-1:149536454380:certificate/48b6176f-9f3c-481b-bcde-07b0ad193c2c,arn:aws:acm:ap-south-1:149536454380:certificate/84533554-2d28-4551-8ede-dee89b2ad15c
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=60
+    alb.ingress.kubernetes.io/tags: Environment=production
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
+spec:
+  ingressClassName: alb
+  rules:
+    - host: test-store.avsecomhub.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: kaaikanistore, port: { number: 80 } } }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: test-southmithai
+  namespace: vendure-test
+  annotations:
+    alb.ingress.kubernetes.io/group.name: vendure-shared
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-south-1:149536454380:certificate/0d120167-6d0c-4ea3-82ad-686e6357c242,arn:aws:acm:ap-south-1:149536454380:certificate/f6551689-c45d-4ea9-80b7-3858423e325d,arn:aws:acm:ap-south-1:149536454380:certificate/48b6176f-9f3c-481b-bcde-07b0ad193c2c,arn:aws:acm:ap-south-1:149536454380:certificate/84533554-2d28-4551-8ede-dee89b2ad15c
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=60
+    alb.ingress.kubernetes.io/tags: Environment=production
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
+spec:
+  ingressClassName: alb
+  rules:
+    - host: test-southmithai.avsecomhub.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: southmithai, port: { number: 80 } } }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: test-swadkerala
+  namespace: vendure-test
+  annotations:
+    alb.ingress.kubernetes.io/group.name: vendure-shared
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-south-1:149536454380:certificate/0d120167-6d0c-4ea3-82ad-686e6357c242,arn:aws:acm:ap-south-1:149536454380:certificate/f6551689-c45d-4ea9-80b7-3858423e325d,arn:aws:acm:ap-south-1:149536454380:certificate/48b6176f-9f3c-481b-bcde-07b0ad193c2c,arn:aws:acm:ap-south-1:149536454380:certificate/84533554-2d28-4551-8ede-dee89b2ad15c
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=60
+    alb.ingress.kubernetes.io/tags: Environment=production
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
+spec:
+  ingressClassName: alb
+  rules:
+    - host: test-swadkerala.avsecomhub.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: swadkerala, port: { number: 80 } } }

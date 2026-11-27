@@ -505,7 +505,8 @@ externalSecrets:
   enabled: true
   createSecretStore: false # Using existing ClusterSecretStore
   clusterSecretStore: aws-secrets-manager
-  refreshInterval: 1m # Fast sync for rotation — AWS API cost ~$0.007/month extra vs 15m
+  refreshInterval: 1h # 2026-11-28: was 1m. Secrets rarely change; after an AWS change
+                      # run the force-sync command (docs: kubectl annotate ... force-sync=$(date +%s))
   awsSecrets:
     database: "vendure/prod/database"
     redis: "vendure/prod/redis"
@@ -536,7 +537,7 @@ externalSecrets:
     # x-webhook-token header of status webhooks. Give Adloggs that value plus
     # the URL https://kaaikani.co.in/adloggs/webhook. Rotating it means
     # updating the AWS secret AND telling Adloggs the new value — ESO resyncs
-    # within refreshInterval (1m) and reloader restarts the pods.
+    # within refreshInterval (1h) - or at once with a force-sync - and reloader restarts the pods.
 serviceAccount:
   create: true
   annotations:

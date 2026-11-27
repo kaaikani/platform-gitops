@@ -349,7 +349,7 @@ externalSecrets:
   enabled: true
   createSecretStore: false
   clusterSecretStore: aws-secrets-manager
-  refreshInterval: 5m # less frequent than vendure-prod (1m) — save AWS API cost
+  refreshInterval: 1h # 2026-11-28: was 5m (save AWS API calls); force-sync after a change
   awsSecrets:
     database: "vendure-client/prod/all"
     redis: "vendure-client/prod/all"

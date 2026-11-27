@@ -1,0 +1,197 @@
+# =============================================================================
+# ARM test environment - part 5: the 3 Kaaikani-backend shops on t4g
+# =============================================================================
+# Same port, CPU/memory, probes and security settings as production.
+# Only change: VENDURE_API_URL points at the TEST Vendure (test DB).
+#
+# Secret `storefront-test-secrets` (Google login + Maps key) is copied by hand
+# from production - see README step 6. Never committed to git.
+#
+# Prabhasaari (vendure-client + prabasaaridesigns) is NOT here: its images
+# are still amd64-only.
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kaaikanistore
+  namespace: vendure-test
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: kaaikanistore }
+  template:
+    metadata:
+      labels: { app: kaaikanistore }
+    spec:
+      nodeSelector:
+        node-group: arm64-test
+      tolerations:
+        - { key: test-arm64, operator: Equal, value: "true", effect: NoSchedule }
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: storefront
+          # Local multi-arch build of Remix_Storefront (not yet pushed to main).
+          image: 149536454380.dkr.ecr.ap-south-1.amazonaws.com/kaaikanistore:arm64-test-1
+          ports:
+            - { name: http, containerPort: 8002 }
+          env:
+            - { name: NODE_ENV, value: production }
+            - { name: PORT, value: "8002" }
+            - { name: VENDURE_API_URL, value: "http://vendure-server.vendure-test.svc.cluster.local/shop-api" }
+            - { name: HYGRAPH_ENDPOINT, value: "https://ap-south-1.cdn.hygraph.com/content/cm5c7pe3p012407uvvb6u1yln/master" }
+          envFrom:
+            - secretRef: { name: storefront-test-secrets }
+          resources:
+            requests: { cpu: 150m, memory: 256Mi }
+            limits: { cpu: 500m, memory: 768Mi }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: cache, mountPath: /home/node/.cache }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+        - { name: cache, emptyDir: {} }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: southmithai
+  namespace: vendure-test
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: southmithai }
+  template:
+    metadata:
+      labels: { app: southmithai }
+    spec:
+      nodeSelector:
+        node-group: arm64-test
+      tolerations:
+        - { key: test-arm64, operator: Equal, value: "true", effect: NoSchedule }
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: storefront
+          image: 149536454380.dkr.ecr.ap-south-1.amazonaws.com/southmithai:v0.3.5
+          ports:
+            - { name: http, containerPort: 8009 }
+          env:
+            - { name: NODE_ENV, value: production }
+            - { name: PORT, value: "8009" }
+            - { name: VENDURE_API_URL, value: "http://vendure-server.vendure-test.svc.cluster.local/shop-api" }
+            - { name: HYGRAPH_ENDPOINT, value: "https://ap-south-1.cdn.hygraph.com/content/cm5c7pe3p012407uvvb6u1yln/master" }
+          envFrom:
+            - secretRef: { name: storefront-test-secrets }
+          resources:
+            requests: { cpu: 150m, memory: 256Mi }
+            limits: { cpu: 500m, memory: 768Mi }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: cache, mountPath: /home/node/.cache }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+        - { name: cache, emptyDir: {} }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: swadkerala
+  namespace: vendure-test
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: swadkerala }
+  template:
+    metadata:
+      labels: { app: swadkerala }
+    spec:
+      nodeSelector:
+        node-group: arm64-test
+      tolerations:
+        - { key: test-arm64, operator: Equal, value: "true", effect: NoSchedule }
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: storefront
+          image: 149536454380.dkr.ecr.ap-south-1.amazonaws.com/swadkerala:v0.2.0
+          ports:
+            - { name: http, containerPort: 8005 }
+          env:
+            - { name: NODE_ENV, value: production }
+            - { name: PORT, value: "8005" }
+            - { name: VENDURE_API_URL, value: "http://vendure-server.vendure-test.svc.cluster.local/shop-api" }
+          envFrom:
+            - secretRef: { name: storefront-test-secrets }
+          resources:
+            requests: { cpu: 150m, memory: 256Mi }
+            limits: { cpu: 500m, memory: 768Mi }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: cache, mountPath: /home/node/.cache }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+        - { name: cache, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: kaaikanistore, namespace: vendure-test }
+spec:
+  selector: { app: kaaikanistore }
+  ports: [{ port: 80, targetPort: http }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: southmithai, namespace: vendure-test }
+spec:
+  selector: { app: southmithai }
+  ports: [{ port: 80, targetPort: http }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: swadkerala, namespace: vendure-test }
+spec:
+  selector: { app: swadkerala }
+  ports: [{ port: 80, targetPort: http }]

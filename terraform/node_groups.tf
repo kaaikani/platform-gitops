@@ -47,6 +47,47 @@ module "storefront_ng" {
   tags            = { Project = "vendure", Environment = "production", InstanceType = "t3a.medium", Name = "vendure-prod-storefront-ng-medium" }
 }
 
+# --- 2026-11-28: move platform + storefront node groups from ap-south-1c to 1a ---
+# Node group subnets and disk size cannot change in place: Terraform would
+# DESTROY the old group first (ArgoCD + Karpenter + monitoring down). So this is
+# a blue/green move:
+#   1. create these *-1a groups next to the old ones   (terraform apply: 2 add, 0 destroy)
+#   2. cordon + drain the old 1c nodes -> pods move to 1a
+#   3. delete module.platform_ng / module.storefront_ng (terraform apply: 0 add, 2 destroy)
+# Same instance types and labels as the old groups, so every pod still matches.
+# 1a = same AZ as RDS and the Karpenter pools (no cross-AZ traffic).
+
+module "platform_ng_1a" {
+  source = "./modules/node_group"
+
+  cluster_name    = aws_eks_cluster.prod_eks.name
+  node_group_name = "vendure-prod-platform-ng-1a"
+  node_role_arn   = aws_iam_role.eks_node.arn
+  subnet_ids      = [aws_subnet.public_1a.id]
+  instance_types  = ["t3a.large"]
+  disk_size       = 15 # was 20; uses ~9.1 GB (kubelet image GC starts at 85% = 12.75 GB)
+  min_size        = 1
+  max_size        = 2
+  desired_size    = 1
+  labels          = { environment = "production", node-group = "platform" }
+}
+
+module "storefront_ng_1a" {
+  source = "./modules/node_group"
+
+  cluster_name    = aws_eks_cluster.prod_eks.name
+  node_group_name = "vendure-prod-storefront-ng-1a"
+  node_role_arn   = aws_iam_role.eks_node.arn
+  subnet_ids      = [aws_subnet.public_1a.id]
+  instance_types  = ["t3a.medium"]
+  # disk stays 20 (module default): the old storefront node is already 80% full
+  min_size     = 1
+  max_size     = 2
+  desired_size = 1
+  labels       = { environment = "production", node-group = "storefront" }
+  tags         = { Project = "vendure", Environment = "production", InstanceType = "t3a.medium", Name = "vendure-prod-storefront-ng-1a" }
+}
+
 # --- moved{} blocks: tell Terraform each resource is the SAME one, only re-addressed.
 # Without these, the refactor would DESTROY the old addresses and CREATE new node groups.
 moved {

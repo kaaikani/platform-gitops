@@ -1,0 +1,44 @@
+# =============================================================================
+# ARM test environment - part 3: a private Redis for the test
+# =============================================================================
+# Production uses Redis Cloud. The test gets its own small Redis, so test jobs
+# never mix with real jobs. Data is lost on restart (fine for a test).
+# redis:7.4-alpine is multi-arch, so it also runs on ARM.
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: vendure-test
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: redis }
+  template:
+    metadata:
+      labels: { app: redis }
+    spec:
+      nodeSelector:
+        node-group: arm64-test
+      tolerations:
+        - { key: test-arm64, operator: Equal, value: "true", effect: NoSchedule }
+      containers:
+        - name: redis
+          image: redis:7.4-alpine
+          args: ["--save", "", "--appendonly", "no", "--maxmemory", "200mb"]
+          ports:
+            - containerPort: 6379
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { cpu: 200m, memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: vendure-test
+spec:
+  selector: { app: redis }
+  ports:
+    - port: 6379
+      targetPort: 6379
