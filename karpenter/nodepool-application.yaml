@@ -17,7 +17,7 @@ spec:
         # Architecture
         - key: kubernetes.io/arch
           operator: In
-          values: ["amd64"]
+          values: ["amd64", "arm64"] # 2026-11-28: all images are multi-arch
 
         # Operating System
         - key: kubernetes.io/os
@@ -29,21 +29,13 @@ spec:
         - key: karpenter.sh/capacity-type
           operator: In
           values: ["on-demand"]
-
-        # c5a.large: 2 vCPU / 4GB — compute-optimized AMD (2nd gen), consistent CPU (no bursting)
-        - key: karpenter.k8s.aws/instance-family
+        # 2026-11-28: Graviton first. Karpenter picks the CHEAPEST allowed type
+        # that has capacity, so t4g.medium is used; c5a.large is only the backup.
+        - key: node.kubernetes.io/instance-type
           operator: In
-          values: ["c5a"]
-
-        # large only — each pod gets a dedicated compute-class node
-        - key: karpenter.k8s.aws/instance-size
-          operator: In
-          values: ["large"]
-
-        # Instance Generation - t3, m5, c5 or newer
-        - key: karpenter.k8s.aws/instance-generation
-          operator: Gt
-          values: ["2"]
+          values:
+            - t4g.medium  # ARM, 2 vCPU / 4 GiB
+            - c5a.large   # x86 backup, same size
 
         # Pin to ap-south-1a — same AZ as RDS (vendure-prod-db)
         # Eliminates cross-AZ latency on every DB query (+1-3ms per call)
@@ -82,9 +74,12 @@ spec:
   # If running on 1 replica ever becomes unacceptable, raise this to 8Gi. That
   # restores the second on-demand node as a fallback, at the cost of permitting
   # 3 nodes in the tier during a spot outage.
+  # TEMPORARY 2026-11-28 (x86 -> t4g swap): 2 nodes, so the new t4g node can
+  # start while the old c5a still runs = zero downtime. Set back to cpu 2 /
+  # 4Gi (ONE node) right after the swap.
   limits:
-    cpu: 2
-    memory: 4Gi
+    cpu: 4
+    memory: 8Gi
 
   # Disruption Settings
   disruption:

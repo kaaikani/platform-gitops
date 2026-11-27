@@ -14,7 +14,7 @@ spec:
       requirements:
         - key: kubernetes.io/arch
           operator: In
-          values: ["amd64"]
+          values: ["amd64", "arm64"] # 2026-11-28: all images are multi-arch
 
         - key: kubernetes.io/os
           operator: In
@@ -27,18 +27,13 @@ spec:
         - key: karpenter.sh/capacity-type
           operator: In
           values: ["spot", "on-demand"]
-
-        - key: karpenter.k8s.aws/instance-family
+        # 2026-11-28: Graviton first. Karpenter picks the CHEAPEST allowed type
+        # that has capacity, so t4g.medium is used; t3a.medium is only the backup.
+        - key: node.kubernetes.io/instance-type
           operator: In
-          values: ["t3a"]
-
-        - key: karpenter.k8s.aws/instance-size
-          operator: In
-          values: ["medium"]
-
-        - key: karpenter.k8s.aws/instance-generation
-          operator: Gt
-          values: ["2"]
+          values:
+            - t4g.medium  # ARM, 2 vCPU / 4 GiB
+            - t3a.medium  # x86 backup, same size
 
         # Same AZ as the existing storefront node and RDS
         - key: topology.kubernetes.io/zone

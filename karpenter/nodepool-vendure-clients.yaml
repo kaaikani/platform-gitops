@@ -14,7 +14,7 @@ spec:
       requirements:
         - key: kubernetes.io/arch
           operator: In
-          values: ["amd64"]
+          values: ["amd64", "arm64"] # 2026-11-28: all images are multi-arch
 
         - key: kubernetes.io/os
           operator: In
@@ -23,20 +23,13 @@ spec:
         - key: karpenter.sh/capacity-type
           operator: In
           values: ["on-demand"]
-
-        # t3a.small: 2 vCPU / 2 GiB, burstable AMD — cheapest viable size for
-        # low-traffic Vendure clients. Burst credits are plentiful at <1 RPS.
-        - key: karpenter.k8s.aws/instance-family
+        # 2026-11-28: Graviton first. Karpenter picks the CHEAPEST allowed type
+        # that has capacity, so t4g.small is used; t3a.small is only the backup.
+        - key: node.kubernetes.io/instance-type
           operator: In
-          values: ["t3a"]
-
-        - key: karpenter.k8s.aws/instance-size
-          operator: In
-          values: ["small"]
-
-        - key: karpenter.k8s.aws/instance-generation
-          operator: Gt
-          values: ["2"]
+          values:
+            - t4g.small   # ARM, 2 vCPU / 2 GiB
+            - t3a.small   # x86 backup, same size
 
         # Same AZ as RDS to avoid cross-AZ DB latency
         - key: topology.kubernetes.io/zone
@@ -55,9 +48,12 @@ spec:
   # ever adding a 2nd node. HPA scaling (API 1->2) and the worker are sized to
   # bin-pack onto this single node (see vendure-client-values.yaml resources),
   # and maxSurge:0 means deploys never need a surge pod either.
+  # TEMPORARY 2026-11-28 (x86 -> t4g swap): 2 nodes, so the new t4g node can
+  # start while the old t3a still runs = zero downtime. Set back to cpu 2 /
+  # 2Gi (ONE node) right after the swap.
   limits:
-    cpu: 2
-    memory: 2Gi
+    cpu: 4
+    memory: 4Gi
 
   disruption:
     consolidationPolicy: WhenEmptyOrUnderutilized
