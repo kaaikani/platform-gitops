@@ -42,7 +42,10 @@ namespace:
 # =============================================================================
 vendure:
   enabled: true
-  replicaCount: 2
+  # 2026-11-28: 1 = HPA minReplicas. ArgoCD ignores /spec/replicas in diffs but
+  # (no RespectIgnoreDifferences) still writes this number on every sync, so a
+  # 2 here would bounce the pod count to 2 on each deploy until HPA scales down.
+  replicaCount: 1
   revisionHistoryLimit: 2 # Keep only 2 old ReplicaSets — prevents zombie pods from stale revisions accumulating
   # RollingUpdate strategy: in-place deploys (no node surge)
   # maxSurge: 0 = NEVER create an extra pod during deploy. Required because each
@@ -55,11 +58,17 @@ vendure:
   #   the new pod into that slot. During deploy, capacity briefly drops to 1
   #   pod; the surviving pod serves traffic via ALB. Acceptable for current
   #   traffic levels (~50–1000 customer req/hr).
+  # 2026-11-28 (minReplicas 1): maxSurge 1 + maxUnavailable 50%.
+  #   1 pod : 50% of 1 rounds DOWN to 0 -> new pod starts first (on the other
+  #           app pool's node), old pod stops only when the new one is Ready.
+  #           No downtime. (maxSurge 0 would kill the only pod first.)
+  #   2 pods: 50% = 1 -> one old pod stops to free its node, the surge pod takes
+  #           that slot; the other pod keeps serving. Same as before.
   strategy:
     type: RollingUpdate
     rollingUpdate:
-      maxSurge: 0
-      maxUnavailable: 1
+      maxSurge: 1
+      maxUnavailable: "50%"
   image:
     repository: vendure-prod
     tag: "devops-v1.0.119"
@@ -174,8 +183,10 @@ vendure:
   # Enable autoscaling for production
   autoscaling:
     enabled: true
-    minReplicas: 2
-    maxReplicas: 4
+    # 2026-11-28: min 1 / max 3 (was 2 / 4). One pod idles at ~0.1-0.2 cpu;
+    # the 2-node app tier (spot + on-demand pools, 1 node each) is the real cap.
+    minReplicas: 1
+    maxReplicas: 3
     # 150% of 600m request = 900m actual usage triggers scale-up.
     targetCPUUtilizationPercentage: 150
     # Memory metric intentionally DISABLED (2026-06-01).

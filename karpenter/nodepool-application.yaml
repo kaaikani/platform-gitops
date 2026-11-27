@@ -94,6 +94,7 @@ spec:
     consolidateAfter: 5m
 
   # Priority weight (higher = preferred).
-  # Lowered 100 -> 95 so `application-spot` (100, the Karpenter maximum) is
-  # filled first and this pool only takes the overflow replica.
-  weight: 95
+  # 2026-11-28: 95 -> 100. Vendure now runs minReplicas 1, so THIS pool is filled
+  # first: the single always-on pod sits on on-demand and survives spot reclaims.
+  # Extra pods (HPA 2 and 3) overflow to `application-spot` (weight 90).
+  weight: 100

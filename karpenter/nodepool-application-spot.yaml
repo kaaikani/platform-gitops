@@ -75,15 +75,18 @@ spec:
   #
   # `application` is capped at 1 node too, so the tier is hard-limited to
   # 2 nodes total.
+  # 2026-11-28: raised to TWO nodes (cpu 4 / 8Gi). Vendure is minReplicas 1
+  # (on the on-demand pool) / maxReplicas 3, so HPA pods 2 and 3 land here, one
+  # per node. The always-on pod is on on-demand, so even losing both spot nodes
+  # leaves the API up. (The old note below described the 2-replica setup.)
   limits:
-    cpu: 2
-    memory: 4Gi
+    cpu: 4
+    memory: 8Gi
 
   disruption:
     consolidationPolicy: WhenEmptyOrUnderutilized
     consolidateAfter: 5m
 
-  # Higher than `application` (95) so Karpenter fills this pool FIRST and the
-  # on-demand pool only absorbs the overflow. 100 is the max Karpenter allows,
-  # which is why the on-demand pool was moved down to 95 rather than this one up.
-  weight: 100
+  # 2026-11-28: 100 -> 90. The on-demand `application` pool (100) is now filled
+  # first; this pool only takes the HPA overflow pods.
+  weight: 90

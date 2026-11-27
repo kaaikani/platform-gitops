@@ -32,7 +32,7 @@ namespace:
 # =============================================================================
 storefront:
   enabled: true
-  replicaCount: 2
+  replicaCount: 1 # 2026-11-28: = HPA minReplicas (ArgoCD writes this on every sync)
   # Blue/Green deployment via Argo Rollouts
   blueGreen:
     enabled: true
@@ -97,13 +97,17 @@ storefront:
   # Autoscaling
   autoscaling:
     enabled: true
-    minReplicas: 2
+    minReplicas: 1 # 2026-11-28: was 2. Blue/green deploys keep it up with 1 pod.
     maxReplicas: 3
     targetCPUUtilizationPercentage: 75
     targetMemoryUtilizationPercentage: 80
+  # 2026-11-28: minAvailable 1 with ONE pod would block every node drain and
+  # Karpenter replacement forever. maxUnavailable 1 lets the pod move (short
+  # gap while it restarts on the new node).
   podDisruptionBudget:
     enabled: true
-    minAvailable: 1
+    minAvailable: null
+    maxUnavailable: 1
   # Run on storefront nodes (vendure-prod-storefront-ng-medium nodegroup)
   nodeSelector:
     node-group: storefront

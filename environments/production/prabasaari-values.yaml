@@ -97,13 +97,12 @@ app:
     periodSeconds: 10
     timeoutSeconds: 10
     failureThreshold: 30
-  # HPA: min 2 replicas — this is a client production site on shared capacity
-  # (which allows spot), so it must survive a single node loss. 150% of 100m
-  # request = 150m sustained before adding a 3rd pod.
+  # HPA: 2026-11-28 min 1 / max 2 (was 2 / 3). 150% of 100m request = 150m
+  # sustained before adding a 2nd pod. With 1 pod a node loss = short outage.
   autoscaling:
     enabled: true
-    minReplicas: 2
-    maxReplicas: 3
+    minReplicas: 1
+    maxReplicas: 2
     targetCPUUtilizationPercentage: 150
     behavior:
       scaleUp:
