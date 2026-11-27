@@ -17,8 +17,8 @@
 mysql:
   host: "vendure-prod-db.cbq8i48yyklk.ap-south-1.rds.amazonaws.com"
   port: 3306
-  db: "wow_vendure"
-  user: "admin"
+  db: "performance_schema"     
+  user: "exporter"             
   # This chart expects existingPasswordSecret as a {name,key} map (not a string).
   existingPasswordSecret:
     name: exporter-credentials
