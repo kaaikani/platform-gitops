@@ -41,23 +41,37 @@ spec:
         kind: EC2NodeClass
         name: default
 
-      expireAfter: 720h
+      # 2026-11-28: Never (was 720h). Expiry is forceful (budgets cannot block
+      # it), so a 30-day expiry would evict the single pod = downtime. Nodes
+      # are replaced by hand instead.
+      expireAfter: Never
 
   # Dedicated to vendure-client (API + worker) only. Hard-capped at ONE
   # t3a.small (2 vCPU / 2 GiB): the limit physically prevents Karpenter from
   # ever adding a 2nd node. HPA scaling (API 1->2) and the worker are sized to
   # bin-pack onto this single node (see vendure-client-values.yaml resources),
   # and maxSurge:0 means deploys never need a surge pod either.
-  # TEMPORARY 2026-11-28 (x86 -> t4g swap): 2 nodes, so the new t4g node can
-  # start while the old t3a still runs = zero downtime. Set back to cpu 2 /
-  # 2Gi (ONE node) right after the swap.
+  # ONE node (the t4g swap is done). For a hand-made node swap, raise to
+  # cpu 4 / 4Gi for the duration of the swap, then set back.
   limits:
-    cpu: 4
-    memory: 4Gi
+    cpu: 2
+    memory: 2Gi
 
   disruption:
     consolidationPolicy: WhenEmptyOrUnderutilized
     consolidateAfter: 5m
+    # 2026-11-28: this pool holds the ONLY always-on pod (HPA minReplicas 1).
+    # Karpenter must not move it on its own: on 2026-11-28 a cheaper-type
+    # consolidation evicted the single Kaaikani pod at 03:02 IST = ~1-2 min of
+    # 503s. Budgets below: removing an EMPTY node is still allowed (saves money);
+    # replacing a node that runs pods (cheaper type = Underutilized, new AMI /
+    # changed NodeClass = Drifted) is blocked. Do those by hand: cordon ->
+    # rollout restart (new pod starts first) -> delete the old nodeclaim.
+    budgets:
+      - nodes: "0"
+        reasons: ["Underutilized", "Drifted"]
+      - nodes: "1"
+        reasons: ["Empty"]
 
   # Lower than 'application' (100) and 'storefront' (90) so vendure-prod pods
   # never accidentally land here

@@ -48,9 +48,10 @@ spec:
         group: karpenter.k8s.aws
         kind: EC2NodeClass
         name: default
-
-      # Node expiry - Replace nodes every 30 days for security patches
-      expireAfter: 720h
+      # 2026-11-28: Never (was 720h). Expiry is forceful (budgets cannot block
+      # it), so a 30-day expiry would evict the single pod = downtime. Nodes
+      # are replaced by hand instead.
+      expireAfter: Never
 
   # ONE c5a.large. Combined with the 1-node cap on `application-spot`, the
   # application tier can never exceed 2 nodes total.
@@ -74,12 +75,11 @@ spec:
   # If running on 1 replica ever becomes unacceptable, raise this to 8Gi. That
   # restores the second on-demand node as a fallback, at the cost of permitting
   # 3 nodes in the tier during a spot outage.
-  # TEMPORARY 2026-11-28 (x86 -> t4g swap): 2 nodes, so the new t4g node can
-  # start while the old c5a still runs = zero downtime. Set back to cpu 2 /
-  # 4Gi (ONE node) right after the swap.
+  # ONE node (the t4g swap is done). For a hand-made node swap, raise to
+  # cpu 4 / 8Gi for the duration of the swap, then set back.
   limits:
-    cpu: 4
-    memory: 8Gi
+    cpu: 2
+    memory: 4Gi
 
   # Disruption Settings
   disruption:
@@ -87,6 +87,18 @@ spec:
     consolidationPolicy: WhenEmptyOrUnderutilized
     # Wait 5 minutes before consolidating — prevents create/delete loop
     consolidateAfter: 5m
+    # 2026-11-28: this pool holds the ONLY always-on pod (HPA minReplicas 1).
+    # Karpenter must not move it on its own: on 2026-11-28 a cheaper-type
+    # consolidation evicted the single Kaaikani pod at 03:02 IST = ~1-2 min of
+    # 503s. Budgets below: removing an EMPTY node is still allowed (saves money);
+    # replacing a node that runs pods (cheaper type = Underutilized, new AMI /
+    # changed NodeClass = Drifted) is blocked. Do those by hand: cordon ->
+    # rollout restart (new pod starts first) -> delete the old nodeclaim.
+    budgets:
+      - nodes: "0"
+        reasons: ["Underutilized", "Drifted"]
+      - nodes: "1"
+        reasons: ["Empty"]
 
   # Priority weight (higher = preferred).
   # 2026-11-28: 95 -> 100. Vendure now runs minReplicas 1, so THIS pool is filled
