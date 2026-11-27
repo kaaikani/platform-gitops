@@ -96,6 +96,5 @@ resource "aws_backup_selection" "ec2_dr" {
 
   resources = [
     aws_instance.delivery_partner.arn,
-    aws_instance.gk_const.arn,
   ]
 }

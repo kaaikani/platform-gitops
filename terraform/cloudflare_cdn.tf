@@ -41,3 +41,10 @@ resource "cloudflare_dns_record" "prabasaari_cdn" {
   proxied = true # the point of this file: cache resized assets at the edge
   comment = "Vendure asset host, edge-cached. See cloudflare_cdn.tf"
 }
+
+# The record was created by hand before this file; adopt it instead of creating
+# a duplicate (the CI create on 2026-11-27 failed with Cloudflare error 81053).
+import {
+  to = cloudflare_dns_record.prabasaari_cdn
+  id = "02d1da48831cf14f7bb91874d9b446c5/c7291f27c297fb7cc62e121a411f1946"
+}

@@ -53,7 +53,7 @@ resource "aws_db_parameter_group" "prod_84" {
   parameter {
     name         = "time_zone"
     value        = "Asia/Calcutta"
-    apply_method = "immediate"
+    apply_method = "pending-reboot" # what AWS reports back; "immediate" made a diff on every plan
   }
   parameter {
     name         = "wait_timeout"
@@ -106,7 +106,7 @@ resource "aws_db_parameter_group" "prod" {
   parameter {
     name         = "time_zone"
     value        = "Asia/Calcutta"
-    apply_method = "immediate"
+    apply_method = "pending-reboot" # what AWS reports back; "immediate" made a diff on every plan
   }
   parameter {
     name         = "wait_timeout"

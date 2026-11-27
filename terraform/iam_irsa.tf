@@ -11,10 +11,9 @@
 #   velero               -> velero:velero-server
 #   vendure_prod_app     -> vendure-production:vendure-production-vendure-stack
 #   vendure_client_app   -> vendure-client-production:...-vendure-stack
-#   loki                 -> monitoring:loki   ⚠ trusts a DEAD cluster OIDC
-#                           (76105CDD...) -- IRSA for Loki CANNOT work today.
-#                           Imported as-is; fixing the trust is a separate,
-#                           deliberate prod change (see docs/dr TODO).
+#   loki                 -> monitoring:loki   (trust fixed to the live cluster
+#                           OIDC 49B4F1DE... on 2026-11-28; the loki SA has no
+#                           IRSA annotation yet, so nothing uses this role)
 #   github_actions       -> GitHub Actions CI (AdministratorAccess ⚠ -- scope
 #                           down someday; imported as-is)
 #
@@ -476,13 +475,13 @@ resource "aws_iam_role" "loki" {
       {
         "Effect" : "Allow",
         "Principal" : {
-          "Federated" : "arn:aws:iam::149536454380:oidc-provider/oidc.eks.ap-south-1.amazonaws.com/id/76105CDD15D9EC7B1A762E1D251F0EE9"
+          "Federated" : "arn:aws:iam::149536454380:oidc-provider/oidc.eks.ap-south-1.amazonaws.com/id/49B4F1DE175BD38F8192416B929E9D7E"
         },
         "Action" : "sts:AssumeRoleWithWebIdentity",
         "Condition" : {
           "StringEquals" : {
-            "oidc.eks.ap-south-1.amazonaws.com/id/76105CDD15D9EC7B1A762E1D251F0EE9:sub" : "system:serviceaccount:monitoring:loki",
-            "oidc.eks.ap-south-1.amazonaws.com/id/76105CDD15D9EC7B1A762E1D251F0EE9:aud" : "sts.amazonaws.com"
+            "oidc.eks.ap-south-1.amazonaws.com/id/49B4F1DE175BD38F8192416B929E9D7E:sub" : "system:serviceaccount:monitoring:loki",
+            "oidc.eks.ap-south-1.amazonaws.com/id/49B4F1DE175BD38F8192416B929E9D7E:aud" : "sts.amazonaws.com"
           }
         }
       }

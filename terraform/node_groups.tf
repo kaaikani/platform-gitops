@@ -65,11 +65,12 @@ module "platform_ng_1a" {
   node_role_arn   = aws_iam_role.eks_node.arn
   subnet_ids      = [aws_subnet.public_1a.id]
   instance_types  = ["t3a.large"]
-  disk_size       = 15 # was 20; uses ~9.1 GB (kubelet image GC starts at 85% = 12.75 GB)
-  min_size        = 1
-  max_size        = 2
-  desired_size    = 1
-  labels          = { environment = "production", node-group = "platform" }
+  # disk_size stays 20 (module default): the AL2023 EKS AMI root snapshot is
+  # 20 GiB, so EKS rejects 15 (InvalidParameterException, 2026-11-27).
+  min_size     = 1
+  max_size     = 2
+  desired_size = 1
+  labels       = { environment = "production", node-group = "platform" }
 }
 
 module "storefront_ng_1a" {

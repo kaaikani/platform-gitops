@@ -33,29 +33,10 @@ resource "aws_instance" "delivery_partner" {
   }
 }
 
-resource "aws_instance" "gk_const" {
-  ami           = "ami-006f82a1d5a27da54"
-  instance_type = "t3a.medium"
-  subnet_id     = aws_subnet.public_1a.id
-  key_name      = "client_key_pair"
-  ebs_optimized = true
-  monitoring    = true
-  vpc_security_group_ids = [
-    aws_security_group.eks_sg.id,
-    aws_security_group.eks_node_sg.id,
-    aws_security_group.rds.id,
-    data.aws_security_group.alb_managed.id,
-    data.aws_security_group.alb_backend.id,
-  ]
-
-  lifecycle {
-    prevent_destroy = true # client production server (gkc.avsecomhub.com)
-  }
-
-  tags = {
-    Name = "GK_Construction"
-  }
-}
+# aws_instance.gk_const REMOVED 2026-11-28: the GK_Construction box was hacked
+# (xmrig via the Vite dev server) and terminated on 2026-11-26. GK now runs on
+# Delivery-partner. Keeping it here made the CI apply on 2026-11-27 build a NEW
+# one (i-086cddce342fa2a51, terminated again).
 
 resource "aws_instance" "test_ec2" {
   ami           = "ami-001c3e230ff9dd79c"

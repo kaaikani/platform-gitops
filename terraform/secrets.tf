@@ -6,11 +6,7 @@
 # the ap-south-2 copy in sync automatically, INCLUDING values updated out-of-band
 # (replication happens at the service level, not through Terraform). This is the
 # only copy of the generated values (COOKIE_SECRET, TOTP) outside ap-south-1.
-# vendure/test/env deliberately NOT replicated — no DR value. ~$0.40/secret/mo.
-
-resource "aws_secretsmanager_secret" "vendure_test_env" {
-  name = "vendure/test/env"
-}
+# vendure/test/env was removed 2026-11-28 (deleted in AWS 2026-11-26).
 
 resource "aws_secretsmanager_secret" "vendure_prod_database" {
   name = "vendure/prod/database"

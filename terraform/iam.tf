@@ -73,3 +73,13 @@ resource "aws_iam_role_policy_attachment" "node_worker" {
   role       = aws_iam_role.eks_node.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy"
 }
+
+# 2026-11-28: the GCP escape-hatch user is no longer managed here. `removed`
+# drops it from state WITHOUT deleting it (AWS DeleteUser fails while it still
+# has access keys). Delete it by hand once the keys are gone.
+removed {
+  from = aws_iam_user.gcp_transfer
+  lifecycle {
+    destroy = false
+  }
+}

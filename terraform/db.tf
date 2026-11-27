@@ -9,7 +9,7 @@ resource "aws_db_instance" "prod_db" {
   identifier        = "vendure-prod-db"
   engine            = "mysql"
   engine_version    = "8.4.11"
-  instance_class    = "db.t3.medium"
+  instance_class    = "db.t4g.medium" # 2026-11-27: Graviton (console change, mirrored here)
   allocated_storage = 20
   # 20 GB la ~10 GB already use aagirukku (50%). Storage full aana RDS read-only
   # aagi production down aagum. Idhu adha thadukkum -- AWS thaana 30 GB varaikum
