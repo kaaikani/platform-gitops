@@ -119,6 +119,10 @@ vendure:
     # ADLOGGS_API_KEY and ADLOGGS_WEBHOOK_TOKEN are secrets and live in AWS
     # Secrets Manager under vendure/prod/integrations — never in this file.
     ADLOGGS_HOST: "https://app.adloggs.com"
+    # Referer header the server sends when it calls Google Maps APIs with
+    # GOOGLE_MAPS_API_KEY. The key is restricted by HTTP referrer in GCP, so
+    # this must match an allowed referrer there. Non-secret config.
+    GOOGLE_MAPS_KEY_REFERER: "https://kaaikani.co.in/"
     # Apple OAuth Bundle IDs (not sensitive — public iOS bundle identifiers)
     APPLE_CLIENT_ID_SOUTHMITHAI: "com.southmithai.southmithai"
     APPLE_CLIENT_ID_SWADKERALA: "com.Swadkerala.Swadkerala"

@@ -368,6 +368,10 @@ spec:
                   name: {{ include "vendure-stack.secretName" . }}
                   key: GOOGLE_MAPS_API_KEY
                   optional: true
+            {{- if .Values.vendure.env.GOOGLE_MAPS_KEY_REFERER }}
+            - name: GOOGLE_MAPS_KEY_REFERER
+              value: {{ .Values.vendure.env.GOOGLE_MAPS_KEY_REFERER | quote }}
+            {{- end }}
 
             # MSG91 (SMS/OTP provider) auth key — synced from AWS Secrets Manager
             # (vendure/prod/integrations) via External Secrets Operator.
