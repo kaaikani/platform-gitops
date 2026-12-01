@@ -71,7 +71,7 @@ vendure:
       maxUnavailable: "50%"
   image:
     repository: vendure-prod
-    tag: "devops-v1.0.119"
+    tag: "devops-v1.0.120"
     pullPolicy: Always
   # Resource sizing based on actual production usage:
   #   - Actual per pod: 770m-1373m CPU, ~1023-1608Mi RAM (kubectl top)
@@ -517,7 +517,7 @@ externalSecrets:
   createSecretStore: false # Using existing ClusterSecretStore
   clusterSecretStore: aws-secrets-manager
   refreshInterval: 1h # 2026-11-28: was 1m. Secrets rarely change; after an AWS change
-                      # run the force-sync command (docs: kubectl annotate ... force-sync=$(date +%s))
+  # run the force-sync command (docs: kubectl annotate ... force-sync=$(date +%s))
   awsSecrets:
     database: "vendure/prod/database"
     redis: "vendure/prod/redis"
