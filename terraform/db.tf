@@ -11,10 +11,11 @@ resource "aws_db_instance" "prod_db" {
   engine_version    = "8.4.11"
   instance_class    = "db.t4g.medium" # 2026-11-27: Graviton (console change, mirrored here)
   allocated_storage = 20
-  # 20 GB la ~10 GB already use aagirukku (50%). Storage full aana RDS read-only
-  # aagi production down aagum. Idhu adha thadukkum -- AWS thaana 30 GB varaikum
-  # valarthidum. Grow aagala na cost ZERO. Aana kavanam: RDS storage kootha
-  # mattum dhaan mudiyum, kammi panna mudiyadhu (dump/restore thaan vazhi).
+  # ~10 GB of 20 GB is already used (50%). If storage fills up, RDS goes
+  # read-only and production goes down. This prevents that -- AWS grows the
+  # volume automatically up to 30 GB. If it never grows, the cost is ZERO.
+  # Caution: RDS storage can only be increased, never reduced (dump/restore is
+  # the only way back).
   max_allocated_storage = 30
   storage_type          = "gp3"
   storage_encrypted     = true
@@ -26,24 +27,26 @@ resource "aws_db_instance" "prod_db" {
   # graph, and the same code can build these in an empty region (DR).
   db_subnet_group_name = aws_db_subnet_group.prod.name
   parameter_group_name = aws_db_parameter_group.prod_84.name
-  # 1 -> 3. Naal ku 1+ deploy pannurom, 42% Fri/Sat/Sun la. 1 naal vechirundha
-  # velli deploy corruption ah thinkal kaalai kandupidichaalum restore point
-  # illa. 3 naal andha weekend gap ah cover pannum -- adhu dhaan minimum.
-  # Multi-AZ vendam nu decide panniruka, so backup dhaan namma ore recovery.
-  # Non-zero se non-zero maathradhu la outage illa (0 <-> non-zero mattum reboot).
-  # Data 10 GB, AWS free backup allowance 20 GB -> cost $0.
+  # Proposed 1 -> 3. We deploy 1+ times a day, 42% of them on Fri/Sat/Sun. With
+  # 1 day, corruption from a Friday deploy found on Monday morning has no
+  # restore point left. 3 days covers that weekend gap -- that is the minimum.
+  # Multi-AZ was ruled out, so backups are our only recovery path.
+  # Changing one non-zero value to another causes no outage (only 0 <-> non-zero
+  # reboots). Data is 10 GB, free backup allowance is 20 GB -> cost $0.
   # Live value is 1 (set in the console, Nov 2026, accepted as fine); matched
   # here so Terraform does not change it. DR replication keeps its own 3 days
   # (dr_rds.tf).
   backup_retention_period = 1
 
-  # Windows UTC la. Munnadi maintenance "wed:02:36-wed:03:06" UTC = Buthan kaalai
-  # 08:06 IST -- ecommerce ku business hours. Maintenance window la AWS OS patching
-  # + minor engine auto-upgrade pannum, adhu single-AZ la REBOOT = downtime. Adhaan
-  # rendayum India kammi-traffic neram (1-4 AM IST) ku nagarthirukom.
-  #   backup      20:00-20:30 UTC = dhinam 01:30-02:00 AM IST
-  #   maintenance tue:21:30-22:30 UTC = Buthan 03:00-04:00 AM IST
-  # Rendum overlap aagakoodadhu -- AWS reject pannum. Window maathradhu zero downtime.
+  # Windows are in UTC. The old maintenance window "wed:02:36-wed:03:06" UTC was
+  # Wednesday 08:06 IST -- business hours for ecommerce. AWS uses the maintenance
+  # window for OS patching and minor engine auto-upgrades, which on single-AZ
+  # means a REBOOT = downtime. Both windows were therefore moved to India's
+  # low-traffic hours (1-4 AM IST).
+  #   backup      20:00-20:30 UTC       = daily 01:30-02:00 AM IST
+  #   maintenance tue:21:30-22:30 UTC   = Wednesday 03:00-04:00 AM IST
+  # The two must not overlap -- AWS rejects it. Changing a window causes zero
+  # downtime.
   backup_window      = "20:00-20:30"
   maintenance_window = "tue:21:30-tue:22:30"
 
@@ -59,17 +62,17 @@ resource "aws_db_instance" "prod_db" {
   }
 }
 
-# `test-db-1` 2026-07-30 varaikum AWS la illa (DBInstanceNotFound) -- console la
-# irundhu delete pannirukku. Aana state la innum entry irundhadhaala Terraform
-# adha "missing" nu paathu THIRUMBA CREATE panna plan panniduchu ($15/mo,
-# publicly_accessible=true, test_sg la 3306 0.0.0.0/0 ku open).
+# As of 2026-07-30, `test-db-1` no longer exists in AWS (DBInstanceNotFound) --
+# it was deleted from the console. Its entry was still in state, so Terraform
+# saw it as "missing" and planned to RE-CREATE it ($15/mo,
+# publicly_accessible=true, port 3306 open to 0.0.0.0/0 via test_sg).
 #
-# Adhaan indha resource block ah eduthittom. AWS la object illa + config la
-# block illa = Terraform onnume pannaadhu, destroy um illa. `state rm` thevai illa.
+# That is why this resource block was removed. No object in AWS + no block in
+# config = Terraform does nothing, no destroy either. No `state rm` needed.
 #
-# PAADAM: drift detection illaama, oru console-side delete apdiye ORE
-# `terraform apply` la reverse aagum -- CI la auto-apply irukkurathunala
-# sambandham illaadha oru PR merge pannina kooda idhu nadandhudum.
+# LESSON: without drift detection, a console-side delete is silently reversed
+# by the NEXT `terraform apply` -- and since CI auto-applies, merging even an
+# unrelated PR will trigger it.
 #
 # resource "aws_db_instance" "test_db" {
 #   publicly_accessible          = true

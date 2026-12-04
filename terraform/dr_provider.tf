@@ -1,13 +1,13 @@
-### DR Phase 1 -- data ah ap-south-1 ku VELIYA kondu poradhu.
+### DR Phase 1 -- get data OUT of ap-south-1.
 #
-# Ippo indha DR resources ellame idhe root module / state la irukku, oru provider
-# alias vechu. Phase 2 la terraform/live/aws-prod + terraform/live/aws-dr nu
-# pirippom (appo DR state GCS/vera bucket la irukkanum -- ap-south-1 poidhucha
-# state um sethu poga koodadhu).
+# For now, all DR resources live in this same root module and state, using a
+# provider alias. Phase 2 will split them into terraform/live/aws-prod and
+# terraform/live/aws-dr (the DR state must then live in GCS or a separate
+# bucket, so losing ap-south-1 does not also take the DR state with it).
 #
-# MUKKIYAM: Phase 1 la ONNUME run aagadhu. Backup, image, secret, state --
-# ivai mattum replicate aagum. EKS cluster, RDS instance ellame Phase 2 la,
-# adhuvum code ah mattum (apply pannama), so standing cost ~$4/mo dhaan.
+# IMPORTANT: Phase 1 runs NOTHING. Only backups, images, secrets and state are
+# replicated. The EKS cluster and RDS instance come in Phase 2, and even then
+# as code only (not applied), so the standing cost is only ~$4/mo.
 
 provider "aws" {
   alias  = "dr"
@@ -16,9 +16,9 @@ provider "aws" {
 
 data "aws_caller_identity" "current" {}
 
-# Encrypted RDS backup ah vera region ku replicate panna, ANDHA region la oru
-# KMS key kandippa venum -- KMS key region-scoped, ap-south-1 key ah ap-south-2
-# la use panna mudiyaadhu.
+# Replicating encrypted RDS backups to another region requires a KMS key in
+# THAT region. KMS keys are region-scoped: an ap-south-1 key cannot be used
+# in ap-south-2.
 resource "aws_kms_key" "dr_rds" {
   provider = aws.dr
 

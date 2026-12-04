@@ -1,38 +1,38 @@
 # DR Phase 1, Steps 3 + 4 -- S3 cross-region replication (CRR).
 #
 # ############################################################################
-# ⚠️  CRR PUTHU OBJECT AH MATTUM REPLICATE PANNUM.
-#     Ippo bucket la irukkura object ellame ap-south-1 la ye irukkum -- automatic
-#     ah pogaadhu. Adha kondu poga S3 Batch Replication job (one-time) run
-#     pannanum. Adhu illama "namma images DR la safe" nu nenaikradhu THAPPU.
-#     Command indha file oda kadaisila comment la irukku.
+# ⚠️  CRR ONLY REPLICATES NEW OBJECTS.
+#     Objects already in the buckets stay in ap-south-1 -- they are NOT copied
+#     automatically. A one-time backfill is required to move them. Until then,
+#     assuming "our images are safe in DR" is WRONG.
+#     The command is in the comment at the end of this file.
 # ############################################################################
 #
-# Size alandhu paathadhu (2026-07-30): mothham ~4.5 GB, so DR storage ~11 cents/mo.
-# Mudhalla $5-8 nu estimate panninom -- 50x thappu. Alandhu paathadhu nalladhu.
+# Measured size (2026-07-30): ~4.5 GB total, so DR storage is ~11 cents/mo.
+# The initial estimate was $5-8 -- off by 50x. Measuring paid off.
 
 locals {
-  # source bucket -> DR bucket + storage class. Explicit ah vechirukom (compute
-  # panna la) -- rename aana silent ah thappu destination ku point aaga koodadhu.
+  # source bucket -> DR bucket + storage class. Listed explicitly (not
+  # computed) so a rename can never silently point at the wrong destination.
   #
   # 0 GB bucket (wow-vendure, daily-order-sales-reports) and prabhasaaridesigns
-  # (0.02 GB) skip -- replicate panna edhuvum illa.
+  # (0.02 GB) are skipped -- nothing to replicate.
   dr_replicated_buckets = {
-    # State bucket. Idhu replicate pannala na, ap-south-1 poidhucha DR runbook
-    # oda MUDHAL step ("terraform apply") ye block -- state antha region la
-    # dhaan irukku. Circular dependency.
+    # State bucket. Without replication, losing ap-south-1 blocks the FIRST
+    # step of the DR runbook ("terraform apply") -- the state lives only in
+    # that region. Circular dependency.
     "kaaikani-tfstate-149536454380" = {
       dr_bucket = "kaaikani-tfstate-dr-149536454380"
-      # STANDARD, IA illa: file chinnadhu aana adikkadi maarum. STANDARD_IA la
-      # object ku 30-naal minimum billing irukku, so adhu inkum cost aagum.
+      # STANDARD, not IA: the file is small but changes often. STANDARD_IA
+      # bills a 30-day minimum per object, so it would cost more.
       storage_class = "STANDARD"
     }
 
-    # 3.56 GB -- customer-facing product images. Idhu illama failover pannina
-    # storefront la images ellame broken ah varum.
+    # 3.56 GB -- customer-facing product images. Failing over without these
+    # leaves every image on the storefront broken.
     "cdn.kaaikani.co.in" = {
       dr_bucket     = "cdn-kaaikani-dr-149536454380"
-      storage_class = "STANDARD_IA" # DR copy, failover time la mattum padikkum
+      storage_class = "STANDARD_IA" # DR copy, read only during failover
     }
 
     "vendure-images-backup" = {
@@ -47,10 +47,11 @@ locals {
   }
 }
 
-# --- Source side: versioning. CRR ku idhu MANDATORY, illama rule create aagaadhu.
-# Note: s3.tf la bucket "shells" mattum manage pannurom; versioning thani
-# resource, so bucket ah import pannaama ye idha add panna mudiyum. Adhaan
-# tfstate bucket (Terraform la manage pannaadha adhu) kooda indha list la varum.
+# --- Source side: versioning. MANDATORY for CRR -- the rule cannot be created
+# without it.
+# Note: s3.tf manages only the bucket "shells"; versioning is a separate
+# resource, so it can be added without importing the bucket. That is why the
+# tfstate bucket (not managed by Terraform) can also appear in this list.
 resource "aws_s3_bucket_versioning" "source" {
   for_each = local.dr_replicated_buckets
 
@@ -83,7 +84,7 @@ resource "aws_s3_bucket_versioning" "dr" {
   }
 }
 
-# DR copy ku public access kandippa vendam.
+# The DR copy must never be publicly accessible.
 resource "aws_s3_bucket_public_access_block" "dr" {
   provider = aws.dr
   for_each = local.dr_replicated_buckets
@@ -95,7 +96,7 @@ resource "aws_s3_bucket_public_access_block" "dr" {
   restrict_public_buckets = true
 }
 
-# --- Replication IAM role. S3 service idha assume panni object ah copy pannum.
+# --- Replication IAM role. The S3 service assumes it to copy objects.
 resource "aws_iam_role" "s3_replication" {
   name        = "vendure-s3-crr-role"
   description = "Assumed by S3 to replicate prod buckets into ${var.dr_region}"
@@ -153,7 +154,7 @@ resource "aws_iam_role_policy" "s3_replication" {
 resource "aws_s3_bucket_replication_configuration" "source" {
   for_each = local.dr_replicated_buckets
 
-  # Versioning rendu pakkathilum ON aanadhukku appuram dhaan rule create aaganum.
+  # The rule may only be created after versioning is ON on both sides.
   depends_on = [
     aws_s3_bucket_versioning.source,
     aws_s3_bucket_versioning.dr,
@@ -166,10 +167,11 @@ resource "aws_s3_bucket_replication_configuration" "source" {
     id     = "dr-${var.dr_region}"
     status = "Enabled"
 
-    filter {} # bucket la irukkura ellame
+    filter {} # everything in the bucket
 
-    # Disabled: source la delete marker vandha DR la um delete aaga koodadhu.
-    # Thappa delete pannina, illa ransomware vandha, DR copy thaan kaappaathum.
+    # Disabled: a delete marker on the source must not delete the DR copy.
+    # After an accidental delete or a ransomware attack, the DR copy is what
+    # saves us.
     delete_marker_replication {
       status = "Disabled"
     }
@@ -182,8 +184,8 @@ resource "aws_s3_bucket_replication_configuration" "source" {
 }
 
 # ############################################################################
-# APPLY AANADHUKKU APPURAM -- pazhaya object ah backfill pannunga (one-time).
-# Idhu pannaadha varaikum DR bucket la puthu object mattum irukkum.
+# AFTER APPLY -- backfill existing objects (one-time).
+# Until this is done, the DR buckets contain only new objects.
 #
 #   aws s3 sync s3://cdn.kaaikani.co.in \
 #               s3://cdn-kaaikani-dr-149536454380 \
@@ -197,7 +199,7 @@ resource "aws_s3_bucket_replication_configuration" "source" {
 #               s3://avsecomhub-clients-images-dr-149536454380 \
 #               --source-region ap-south-1 --region ap-south-2
 #
-# 4.5 GB dhaan, so `aws s3 sync` podhum -- S3 Batch Replication job thevai illa.
-# tfstate bucket ku sync vendam: adutha `terraform apply` la puthu version
-# ezhudhum, adhu automatic ah replicate aagum.
+# Only 4.5 GB, so `aws s3 sync` is enough -- no S3 Batch Replication job needed.
+# The tfstate bucket needs no sync: the next `terraform apply` writes a new
+# version, which replicates automatically.
 # ############################################################################

@@ -1,23 +1,24 @@
 # DR Phase 1, Step 2 -- RDS cross-region automated backup replication.
 #
-# Indha list la MOST IMPORTANT item. Unga orders, customers, Razorpay payment
-# records -- ivai ellathukum vera copy kidaiyaadhu. S3 image pona thirumba
-# upload pannalaam, ECR image pona GitHub la irundhu rebuild pannalaam, aana
-# order table pona business pochu.
+# The MOST IMPORTANT item on this list. Orders, customers and Razorpay payment
+# records have no other copy. Lost S3 images can be re-uploaded and lost ECR
+# images can be rebuilt from GitHub, but a lost orders table means a lost
+# business.
 #
-# Read replica ($55/mo) illa, backup replication ($1-2/mo). Vithiyaasam:
-#   read replica       -> RPO few seconds, promote panna ~5 min
-#   backup replication -> RPO 15-30 min,   restore panna ~30-45 min
-# Multi-AZ vendam nu decide panna adhe logic -- idle standby ku panam illa.
+# Backup replication ($1-2/mo), not a read replica ($55/mo). The trade-off:
+#   read replica       -> RPO a few seconds, ~5 min to promote
+#   backup replication -> RPO 15-30 min,     ~30-45 min to restore
+# Same reasoning as the decision to skip Multi-AZ -- no paying for an idle
+# standby.
 #
-# Source DB la backup ON irukanum (namma retention 3 nu vechirukom) -- illana
-# indha resource create aagaadhu.
+# Backups must be enabled on the source DB (retention > 0), otherwise this
+# resource cannot be created.
 resource "aws_db_instance_automated_backups_replication" "prod_db" {
-  provider = aws.dr # DESTINATION region la dhaan indha resource iruka vendum
+  provider = aws.dr # This resource must live in the DESTINATION region
 
   source_db_instance_arn = aws_db_instance.prod_db.arn
   # Own value, not prod's backup_retention_period: prod runs at 1 day, and a
   # change here forces REPLACEMENT, which drops the replicated backups.
-  retention_period = 3
+  retention_period = 1
   kms_key_id       = aws_kms_key.dr_rds.arn
 }

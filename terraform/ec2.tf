@@ -53,6 +53,10 @@ resource "aws_instance" "test_ec2" {
   }
 }
 
+resource "aws_ec2_instance_state" "test_ec2_state"{
+  instance_id = aws_instance.test_ec2.id
+  state = "stopped"
+}
 # resource "aws_instance" "demo" {
 #   ami           = "ami-001c3e230ff9dd79c"
 #   instance_type = "t3.micro"

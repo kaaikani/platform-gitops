@@ -1,31 +1,31 @@
 # DR Phase 1, Step 5 -- ECR cross-region replication.
 #
 # ############################################################################
-# ⚠️  S3 CRR madhiriye, IDHU UM PUTHU IMAGE AH MATTUM replicate pannum.
-#     Ippo ECR la irukkura image automatic ah pogaadhu. Adutha deploy nadandha
-#     appo dhaan DR region la oru image varum.
-#     Backfill panna: `docker pull` + retag + `docker push`, illa
-#     `crane copy`. Illana adutha deploy varaikum wait pannunga.
+# ⚠️  Like S3 CRR, THIS ONLY REPLICATES NEW IMAGES.
+#     Images already in ECR are NOT copied automatically. An image appears in
+#     the DR region only after the next deploy.
+#     To backfill: `docker pull` + retag + `docker push`, or `crane copy`.
+#     Otherwise, wait for the next deploy.
 # ############################################################################
 #
-# Idhu illama enna aagum? DR time la GitHub la irundhu rebuild panni push
-# pannalaam -- GitHub AWS la illa, so safe. Aana adhu RTO ku +45 nimisham.
-# $2.34/mo ku antha 45 nimisham vaangikalaam.
+# What happens without this? During DR we could rebuild from GitHub and push
+# -- GitHub is outside AWS, so it is safe. But that adds +45 minutes to RTO.
+# $2.34/mo buys back those 45 minutes.
 #
-# Size alandhadhu (2026-07-30): mothham 31.25 GB.
+# Measured size (2026-07-30): 31.25 GB total.
 #   vendure-prod       14.76 GB
-#   vendure-test        7.85 GB  <- test image, DR ku value illa, EXCLUDE
+#   vendure-test        7.85 GB  <- test image, no DR value, EXCLUDED
 #   vendure-client      3.42 GB
 #   kaaikanistore       2.04 GB
 #   southmithai         1.12 GB
 #   prabasaaridesigns   1.04 GB
 #   swadkerala          1.02 GB
-#   client_vendure      0.00 GB  <- காலி, ecr.tf la ye "deletion candidate" nu irukku
+#   client_vendure      0.00 GB  <- empty; already marked "deletion candidate" in ecr.tf
 #
-# vendure-test ah vittadhaala 31.25 -> 23.40 GB, $3.13 -> $2.34/mo.
+# Excluding vendure-test: 31.25 -> 23.40 GB, $3.13 -> $2.34/mo.
 #
-# NOTE: prefix filter ah "vendure" nu vekka koodadhu -- adhu vendure-test ayum
-# pudichukkum. Ovvoru repo ku thani filter, adhu dhaan explicit-ah safe.
+# NOTE: do not use "vendure" as a prefix filter -- it would also match
+# vendure-test. One filter per repo is explicit and safe.
 resource "aws_ecr_replication_configuration" "dr" {
   replication_configuration {
     rule {
