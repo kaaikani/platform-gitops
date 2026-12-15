@@ -68,10 +68,10 @@ storefront:
     # META_CAPI_TOKEN is a secret: it lives in the storefront-secrets Secret.
     META_PIXEL_ID: "850858800824271"
     META_COOKIE_DOMAIN: ".kaaikanistore.com"
-    # 2026-12-15: TEMPORARY. While set, Meta files every event under
-    # Events Manager -> Test events, NOT real ads reporting. Remove this
-    # line once testing is done.
-    META_TEST_EVENT_CODE: "TEST71664"
+    # Empty = live mode (real ads reporting). To test, put the server code
+    # from Events Manager -> Test events here; events then go ONLY to Test
+    # events. Empty means the template leaves the variable out of the pod.
+    META_TEST_EVENT_CODE: ""
   # Secrets
   secrets:
     create: false
