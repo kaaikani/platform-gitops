@@ -64,6 +64,14 @@ storefront:
     # Client-side (browser JS): must use public URL — browser can't reach K8s DNS
     PUBLIC_VENDURE_API_URL: "https://kaaikani.co.in/shop-api"
     HYGRAPH_ENDPOINT: "https://ap-south-1.cdn.hygraph.com/content/cm5c7pe3p012407uvvb6u1yln/master"
+    # Meta Conversions API (MetaConversionsPlugin). Non-secret config.
+    # META_CAPI_TOKEN is a secret: it lives in the storefront-secrets Secret.
+    META_PIXEL_ID: "850858800824271"
+    META_COOKIE_DOMAIN: ".kaaikanistore.com"
+    # 2026-12-15: TEMPORARY. While set, Meta files every event under
+    # Events Manager -> Test events, NOT real ads reporting. Remove this
+    # line once testing is done.
+    META_TEST_EVENT_CODE: "TEST71664"
   # Secrets
   secrets:
     create: false

@@ -95,6 +95,21 @@ spec:
                 secretKeyRef:
                   name: {{ include "storefront.secretName" . }}
                   key: GOOGLE_MAPS_API_KEY
+            # Meta Conversions API (MetaConversionsPlugin) — plain config.
+            {{- range list "META_PIXEL_ID" "META_COOKIE_DOMAIN" "META_TEST_EVENT_CODE" }}
+            {{- if index $.Values.storefront.env . }}
+            - name: {{ . }}
+              value: {{ index $.Values.storefront.env . | quote }}
+            {{- end }}
+            {{- end }}
+            # Meta Conversions API token. Optional so a missing key does not
+            # block pod startup.
+            - name: META_CAPI_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "storefront.secretName" . }}
+                  key: META_CAPI_TOKEN
+                  optional: true
           resources:
             {{- toYaml .Values.storefront.resources | nindent 12 }}
           {{- if .Values.storefront.livenessProbe.enabled }}
