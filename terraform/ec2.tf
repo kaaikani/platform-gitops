@@ -71,3 +71,25 @@ resource "aws_ec2_instance_state" "test_ec2_state"{
 #     Name = "demo_ec2"
 #   }
 # }
+
+resource "aws_instance" "Demo_instance"{
+  instance_type = "t4g.medium"
+  launch_template {
+    id = "lt-0aa0d3c6521ceade0"
+  }
+  subnet_id = aws_subnet.test_public_1a.id
+  key_name = "test_key"
+  ebs_optimized = true
+  monitoring = true
+  vpc_security_group_ids = [
+    aws_security_group.test_sg.id
+  ]
+  tags = {
+    Name = "Demo_instance"
+  }
+
+}
+resource "aws_ec2_instance_state" "Demo_instance_state"{
+  instance_id = aws_instance.Demo_instance.id
+  state = "stopped"
+}
